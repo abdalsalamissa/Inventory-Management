@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using InventoryManagement.Infrastructure.Identity;
+using InventoryManagement.Application.Security;
+using InventoryManagement.Infrastructure.Authentication;
 
 namespace InventoryManagement.Infrastructure;
 
@@ -13,6 +15,9 @@ public static class DependencyInjection
     {
         services.AddDbContext<ApplicationDbContext>(options => 
             options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
+
+        services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+        services.AddSingleton<ITokenService, JwtTokenService>();
 
 
         services.AddIdentityCore<ApplicationUser>(options =>
