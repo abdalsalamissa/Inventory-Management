@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="InventoryManagement.API/InventoryManagement.API.csproj" />
+  <Project Path="InventoryManagement.Application.Tests/InventoryManagement.Application.Tests.csproj" />
   <Project Path="InventoryManagement.Application/InventoryManagement.Application.csproj" />
   <Project Path="InventoryManagement.Domain.Tests/InventoryManagement.Domain.Tests.csproj" />
   <Project Path="InventoryManagement.Domain/InventoryManagement.Domain.csproj" />
