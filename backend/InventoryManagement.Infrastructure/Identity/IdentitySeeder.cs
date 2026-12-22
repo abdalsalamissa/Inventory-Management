@@ -1,5 +1,12 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using InventoryManagement.Application.Security;
+using InventoryManagement.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -8,22 +15,19 @@ namespace InventoryManagement.Infrastructure.Identity;
 
 public static class IdentitySeeder
 {
-    public static async Task SeedAsync(IServiceProvider services)
+    public static async Task SeedAsync(IServiceProvider services, CancellationToken ct = default)
     {
         using var scope = services.CreateScope();
         var provider = scope.ServiceProvider;
 
         var roleManager = provider.GetRequiredService<RoleManager<ApplicationRole>>();
         var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
+        var context = provider.GetRequiredService<ApplicationDbContext>();
         var configuration = provider.GetRequiredService<IConfiguration>();
 
-        // CHANGED (3): logger category is now "IdentitySeeder"
         var logger = provider.GetRequiredService<ILoggerFactory>()
             .CreateLogger(nameof(IdentitySeeder));
 
-        // CHANGED (1): the three EnsureCreatedAsync lines are gone
-
-        // 1. Seed every role (unchanged)
         foreach (var roleName in Roles.All)
         {
             if (!await roleManager.RoleExistsAsync(roleName))
@@ -39,14 +43,58 @@ public static class IdentitySeeder
             }
         }
 
-        // CHANGED (4): check for an Owner instead of "any user"
+        bool seededAny = false;
+
+        foreach (var (roleName, defaultPermissions) in DefaultRolePermissions.Mapping)
+        {
+            var role = await context.Roles.FirstOrDefaultAsync(r => r.Name == roleName, ct);
+            
+            if (role == null || role.HasDefaultPermissionsSeeded)
+            {
+                continue;
+            }
+
+            // Optimization: Load existing permissions once per role instead of querying per permission
+            var existingPermissions = await context.RolePermissions
+                .Where(rp => rp.RoleId == role.Id)
+                .Select(rp => rp.Permission)
+                .ToHashSetAsync(ct);
+
+            bool roleUpdated = false;
+
+            foreach (var permission in defaultPermissions)
+            {
+                if (!existingPermissions.Contains(permission))
+                {
+                    context.RolePermissions.Add(new RolePermission
+                    {
+                        RoleId = role.Id,
+                        Permission = permission
+                    });
+                    existingPermissions.Add(permission);
+                    roleUpdated = true;
+                }
+            }
+
+            if (roleUpdated)
+            {
+                role.HasDefaultPermissionsSeeded = true;
+                seededAny = true;
+            }
+        }
+
+        if (seededAny)
+        {
+            await context.SaveChangesAsync(ct);
+            logger.LogInformation("Seeded default role permissions.");
+        }
+
         if ((await userManager.GetUsersInRoleAsync(Roles.Owner)).Any())
         {
             logger.LogInformation("An Owner already exists; skipping Owner seed.");
             return;
         }
 
-        // 2. Everything from here down is unchanged
         var email = configuration["Seed:OwnerEmail"];
         var password = configuration["Seed:OwnerPassword"];
         var fullName = configuration["Seed:OwnerFullName"];

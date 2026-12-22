@@ -26,8 +26,6 @@ public static class DefaultRolePermissions
                 Permissions.Customers.Create,
                 Permissions.Customers.Edit,
                 Permissions.Representatives.View,
-                Permissions.Representatives.Create,
-                Permissions.Representatives.Edit,
                 Permissions.Purchases.View,
                 Permissions.Purchases.Create,
                 Permissions.Sales.View,
@@ -48,7 +46,6 @@ public static class DefaultRolePermissions
                 Permissions.Products.View,
                 Permissions.Customers.View,
                 Permissions.Customers.Create,
-                Permissions.Representatives.View,
                 Permissions.Sales.View,
                 Permissions.Sales.Create
             ]
